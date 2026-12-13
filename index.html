@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Duck days</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* Marsh palette: slough water at dawn, cattail reed, mallard green, blaze orange */
+:root{color-scheme:light dark;
+--bg:light-dark(#e9ebe3,#141a16);--ink:light-dark(#1c241f,#e6e8df);--mute:light-dark(#56615a,#9aa39b);
+--card:light-dark(#f6f7f2,#1c241f);--line:light-dark(#cbd0c2,#2c372f);
+--band:#26332b;--bandink:#eef0e6;--bandmute:#b9c1b4;--reed:#c8b27d;
+--blaze:#ef6a1a;--blazedeep:#b8480c;--mallard:#1f6b4f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05;margin:0}
+a{color:inherit}
+button,input{font:inherit}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(--blaze);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* Header: marsh at first light, cattails along the waterline */
+header{background:var(--band);color:var(--bandink);padding:26px 0 70px;position:relative}
+header::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:64px;background:var(--bg);
+-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 64'%3E%3Cg fill='%23000'%3E%3Cpath d='M0 54 Q40 50 80 54 T160 54 V64 H0Z'/%3E%3Crect x='11' y='14' width='2' height='44'/%3E%3Crect x='9' y='16' width='6' height='16' rx='3'/%3E%3Crect x='27' y='28' width='1.5' height='30'/%3E%3Cpath d='M34 58 Q36 30 46 12 Q40 32 37 58Z'/%3E%3Crect x='58' y='6' width='2' height='52'/%3E%3Crect x='56' y='9' width='6' height='18' rx='3'/%3E%3Crect x='71' y='24' width='1.5' height='34'/%3E%3Crect x='69.5' y='26' width='4.5' height='12' rx='2.2'/%3E%3Cpath d='M88 58 Q86 36 78 22 Q90 36 91 58Z'/%3E%3Crect x='104' y='18' width='2' height='40'/%3E%3Crect x='102' y='20' width='6' height='15' rx='3'/%3E%3Crect x='121' y='32' width='1.5' height='26'/%3E%3Cpath d='M131 58 Q134 34 146 20 Q138 38 134 58Z'/%3E%3Crect x='150' y='12' width='2' height='46'/%3E%3Crect x='148' y='15' width='6' height='17' rx='3'/%3E%3C/g%3E%3C/svg%3E") repeat-x bottom/160px 64px;
+mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 64'%3E%3Cg fill='%23000'%3E%3Cpath d='M0 54 Q40 50 80 54 T160 54 V64 H0Z'/%3E%3Crect x='11' y='14' width='2' height='44'/%3E%3Crect x='9' y='16' width='6' height='16' rx='3'/%3E%3Crect x='27' y='28' width='1.5' height='30'/%3E%3Cpath d='M34 58 Q36 30 46 12 Q40 32 37 58Z'/%3E%3Crect x='58' y='6' width='2' height='52'/%3E%3Crect x='56' y='9' width='6' height='18' rx='3'/%3E%3Crect x='71' y='24' width='1.5' height='34'/%3E%3Crect x='69.5' y='26' width='4.5' height='12' rx='2.2'/%3E%3Cpath d='M88 58 Q86 36 78 22 Q90 36 91 58Z'/%3E%3Crect x='104' y='18' width='2' height='40'/%3E%3Crect x='102' y='20' width='6' height='15' rx='3'/%3E%3Crect x='121' y='32' width='1.5' height='26'/%3E%3Cpath d='M131 58 Q134 34 146 20 Q138 38 134 58Z'/%3E%3Crect x='150' y='12' width='2' height='46'/%3E%3Crect x='148' y='15' width='6' height='17' rx='3'/%3E%3C/g%3E%3C/svg%3E") repeat-x bottom/160px 64px}
+header h1{font-size:clamp(40px,8vw,72px);letter-spacing:-.01em}
+header p{margin:6px 0 0;color:var(--bandmute);max-width:60ch}
+#status{font-size:14px;color:var(--reed);margin-top:10px}
+
+/* Best bets */
+#best{padding:8px 0 10px}
+#best h2{font-size:30px;margin-bottom:12px}
+.picks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:14px}
+.dayplan{background:var(--card);border-top:4px solid var(--blaze);border-radius:0 0 8px 8px;padding:12px 14px 10px}
+.dayplan h3{font-size:24px}
+.dayplan .times{font-size:14px;color:var(--mute);margin:2px 0 8px}
+.dayplan ol{list-style:none;margin:0;padding:0}
+.dayplan li+li{border-top:1px solid var(--line)}
+.opt{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;align-items:center;width:100%;text-align:left;background:none;border:0;padding:8px 0;color:inherit;cursor:pointer}
+.opt .sc{grid-row:span 2;font:700 30px/1 "Barlow Condensed";width:2.2ch;text-align:right}
+li:first-child .opt .sc{color:var(--blazedeep);font-size:40px}
+@media (prefers-color-scheme:dark){li:first-child .opt .sc{color:var(--blaze)}}
+.opt strong{font-weight:600}
+.opt small{color:var(--mute);font-size:13px;line-height:1.3}
+.hint{color:var(--mute);margin:0}
+
+/* Grid */
+#gridwrap{padding:12px 0}
+.scroll{overflow-x:auto}
+table{border-collapse:separate;border-spacing:4px;width:100%;min-width:680px}
+th{font-weight:600;font-size:14px;text-align:center}
+th.spot,td.spot{text-align:left;font-size:15px;width:24%;position:sticky;left:0;background:var(--bg);z-index:1;padding-right:6px}
+td.spot small{display:block;color:var(--mute);font-size:13px}
+.day{display:block;width:100%;min-height:48px;border:2px solid var(--line);border-radius:6px;background:transparent;color:inherit;cursor:pointer;line-height:1.15;padding:4px}
+.day.free{border-color:var(--blaze);background:color-mix(in srgb,var(--blaze) 16%,transparent)}
+.day span{display:block;font-size:12px;color:var(--mute)}
+.cell{width:100%;min-height:44px;border:0;border-radius:6px;font:700 20px/1 "Barlow Condensed";cursor:pointer;color:#1c241f}
+.cell.top{box-shadow:inset 0 0 0 3px var(--blaze)}
+.s0{background:#a3acae}.s1{background:#cdb98a}.s2{background:#8fb07a}.s3{background:var(--mallard);color:#fff}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--mute);margin-top:8px}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:4px}
+.legend i.top{background:none;box-shadow:inset 0 0 0 3px var(--blaze)}
+.tag{display:inline-block;font-size:12px;padding:0 6px;border-radius:4px;margin-left:4px;vertical-align:1px;border:1px solid var(--line);color:var(--mute)}
+.tag.walk{border-color:var(--mallard);color:var(--mallard)}
+@media (prefers-color-scheme:dark){.tag.walk{border-color:#8fb07a;color:#8fb07a}}
+.tag.some{border-color:var(--reed)}
+.cell.closed{background:transparent;border:2px dashed var(--line);color:var(--mute);font:600 13px/1 Barlow;cursor:pointer}
+
+/* Map */
+#mapsec{padding:22px 0 8px}
+#mapsec h2{font-size:30px;margin-bottom:8px}
+.mapdays{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.mapday{min-height:40px;padding:0 12px;border:2px solid var(--line);border-radius:6px;background:transparent;color:inherit;cursor:pointer}
+.mapday[aria-pressed=true]{border-color:var(--band);background:var(--band);color:#fff}
+.mapday.free{box-shadow:inset 0 -3px 0 var(--blaze)}
+#map{height:min(70vh,560px);border-radius:8px;border:1px solid var(--line);background:#dfe3d6}
+#map .leaflet-tile-pane{filter:saturate(.4) brightness(1.06)}
+.pin{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;font:700 16px/1 "Barlow Condensed",sans-serif;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.45);color:#1c241f}
+.pin.top{outline:3px solid var(--blaze);outline-offset:1px}
+.pin.closed{background:#e6e8df;color:#56615a;border-style:dashed;border-color:#56615a}
+.pin.home{background:var(--band);color:#fff;font-size:13px}
+.leaflet-popup-content{font:14px/1.4 Barlow,sans-serif;margin:10px 12px}
+.leaflet-popup-content strong{font:700 18px/1.1 "Barlow Condensed",sans-serif;display:block}
+.popbtn{margin-top:6px;min-height:36px;padding:0 12px;border:0;border-radius:6px;background:var(--blazedeep);color:#fff;cursor:pointer}
+
+/* Detail */
+#detail{background:var(--band);color:var(--bandink);padding:22px 0;margin-top:10px}
+#detail h2{font-size:32px}
+.facts{display:flex;flex-wrap:wrap;gap:4px 18px;color:var(--bandmute);margin:6px 0 14px;padding:0;list-style:none}
+.facts b{color:var(--bandink);font-weight:600}
+.why{list-style:none;padding:0;margin:0 0 14px;display:grid;gap:4px}
+.why li{display:flex;gap:10px}
+.why b{width:3ch;text-align:right;flex:none}
+.plus{color:#f2a46b}.minus{color:#9fb6aa}
+.links{display:flex;flex-wrap:wrap;gap:10px}
+.links a{background:var(--blazedeep);color:#fff;text-decoration:none;padding:10px 14px;border-radius:6px;font-weight:600}
+.links a.alt{background:transparent;border:1px solid var(--bandmute)}
+.note{background:rgba(255,255,255,.07);border-left:3px solid var(--reed);padding:10px 12px;margin:0 0 12px}
+
+/* Setup */
+#setup{padding:20px 0 40px}
+details{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin-bottom:10px}
+summary{cursor:pointer;font-weight:600}
+input[type=text]{width:100%;max-width:420px;font-size:16px;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+.btn{min-height:44px;padding:0 16px;border:0;border-radius:6px;background:var(--band);color:#fff;cursor:pointer;margin-top:8px}
+.small{font-size:14px;color:var(--mute)}
+.spotlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:2px 16px;margin-top:8px}
+.spotlist label{display:flex;gap:8px;align-items:center;min-height:36px;cursor:pointer}
+.spotlist input{width:18px;height:18px;accent-color:var(--mallard)}
+</style>
+</head>
+<body>
+
+<header><div class="wrap">
+<h1>Duck days</h1>
+<p>Seven mornings of public waterfowl spots within about 2 hours of Louisville, CO. Mark the days you're free and it picks where to go.</p>
+<div id="status">Loading forecast…</div>
+</div></header>
+
+<section id="best" class="wrap"><h2>Where to go on your free days</h2><div id="picks"><p class="hint">Tap the days you're free in the grid below.</p></div></section>
+
+<section id="gridwrap" class="wrap">
+<div class="scroll"><table id="grid"></table></div>
+<div class="legend"><span><i class="s3"></i>70+ great</span><span><i class="s2"></i>55–69 good</span><span><i class="s1"></i>40–54 fair</span><span><i class="s0"></i>under 40 poor</span><span><i class="top"></i>best spot that morning</span></div>
+</section>
+
+<section id="detail"><div class="wrap" id="dbody"><p class="hint" style="color:var(--bandmute)">Tap any score to see why.</p></div></section>
+
+<section id="mapsec" class="wrap">
+<h2>Map</h2>
+<div class="mapdays" id="mapdays" role="group" aria-label="Day to show on the map"></div>
+<div id="map" role="region" aria-label="Map of spots colored by score"></div>
+<div class="legend"><span><i class="s3"></i>70+ great</span><span><i class="s2"></i>55–69 good</span><span><i class="s1"></i>40–54 fair</span><span><i class="s0"></i>under 40 poor</span><span><i class="top"></i>best that morning</span><span>× closed that day</span></div>
+</section>
+
+<section id="setup" class="wrap">
+<details id="spotsd"><summary>Spots to show</summary>
+<p class="small">Untick spots you don't want to hunt. They drop out of the grid and the picks.</p>
+<div class="spotlist" id="spotlist"></div>
+</details>
+<details id="ebd"><summary>Bird data (eBird key)</summary>
+<p class="small">Add a free eBird API key to fold recent duck sightings near each spot into the score. Get one at <a href="https://ebird.org/api/keygen">ebird.org/api/keygen</a>. It's stored only in this browser.</p>
+<input type="text" id="key" placeholder="eBird API key" autocomplete="off"><br>
+<button class="btn" id="savekey">Save and refresh</button>
+</details>
+<details><summary>How the score works</summary>
+<p class="small">It starts at 45 and adds or subtracts for morning conditions (6–10 a.m.): a cold front or falling highs, north wind, a steady 8–25 mph wind, overcast skies, light precipitation, pressure changes, cold and snow up north in Montana and the Dakotas a day or two before (birds pushing south), and eBird. From eBird, the main signal is regional: total duck reports across Adams, Boulder, Larimer, Morgan and Weld counties this week against last week. A rise of 40% or more adds 6 (15% or more adds 3) and a drop of 30% or more takes off 4. It counts in full for the next 3 days and half after that, and is skipped when there are too few reports to judge. Recent ducks within 15 km of a spot add up to 5, kept small because they mostly show where birders go. Rivers gain in hard cold because they stay open; ponds and reservoirs lose after several days below freezing. When spots tie, the one with more recent eBird ducks wins, then the shorter drive. Shooting time is half an hour before sunrise. Leave time allows the drive plus 30 minutes to park, walk in and set up. The score is a guide to when birds are likely moving, not a guarantee.</p>
+</details>
+<p class="small">CPW reservations open 14 days ahead, so every day shown can be booked now if spots remain. CPW lists two different booking cutoffs, so check the cutoff with CPW. Spot status notes are from CPW's reservation page as of Dec 11, 2026. Map points and drive times are approximate. Always check current regulations, season dates and reservation rules with CPW before you go. Left out: Andrick Ponds (reported dry), Whitehorse (youth/mentor only), Tamarack Ranch (over 2 hours, lottery).</p>
+</section>
+
+<script>
+{
+const HOME={lat:39.978,lon:-105.132};
+const TZ='America/Denver';
+const RES='https://cpw.state.co.us/activities/hunting/where-hunt/hunting-reservations';
+const SHOP='https://cpwshop.com';
+const SWA=s=>'https://cpw.state.co.us/state-wildlife-areas/'+s;
+// Coordinates and rules from CPW's SWA and state park pages, read Dec 12, 2026.
+// book: res = reservation needed, some = reservation on some days or tracts, walk = walk-in (an SWA with no property rules
+// for waterfowl falls back to the state waterfowl regulations), '' = not stated (state parks have their own rules)
+// open: days of week (0 = Sun) the area is open for waterfowl during regular duck season, when CPW limits it
+const SPOTS=[
+{id:'barr',n:'Barr Lake State Park',kind:'State park',lat:39.9445,lon:-104.7372,w:'reservoir',book:'res',url:RES,note:'CPW waterfowl reservation property. Hunting only in the park\'s designated areas; check the park map.'},
+{id:'boyd',n:'Boyd Lake State Park',kind:'State park',lat:40.4301,lon:-105.0444,w:'reservoir',book:'res',url:RES,note:'CPW waterfowl reservation property. Hunting only in the park\'s designated areas; check the park map.'},
+{id:'jacksonsp',n:'Jackson Lake State Park',kind:'State park',lat:40.3813,lon:-104.0923,w:'reservoir',book:'',url:'https://cpw.state.co.us/state-parks/jackson-lake-state-park',note:'Hunting allowed only in the areas shown on the park map. Park pass required. Check with the park office for waterfowl rules and any reservation.'},
+{id:'ralston',n:'Ralston Creek SWA',kind:'SWA',lat:39.8511,lon:-105.3468,w:'creek',book:'walk',url:SWA('ralston-creek-swa'),note:'2,100-acre foothills canyon. CPW lists waterfowl, but it\'s mostly big-game country; expect few ducks.'},
+{id:'lonhagler',n:'Lon Hagler SWA',kind:'SWA',lat:40.3686,lon:-105.1492,w:'reservoir',book:'walk',url:SWA('lon-hagler-swa'),note:'121 acres around a reservoir west of Loveland. Open 1 hour before sunrise to 1 hour after sunset.'},
+{id:'boedecker',n:'Boedecker Reservoir SWA',kind:'SWA',lat:40.3879,lon:-105.1332,w:'reservoir',book:'walk',url:SWA('boedecker-reservoir-swa'),note:'308-acre reservoir west of Loveland. Open 1 hour before sunrise to 1 hour after sunset.'},
+{id:'simpson',n:'Simpson Ponds SWA',kind:'SWA',lat:40.3843,lon:-105.0307,w:'ponds',book:'walk',url:SWA('simpson-ponds-swa'),note:'44-acre ponds in east Loveland. Open 1 hour before sunrise to 1 hour after sunset. Hand-propelled boats only, and only to aid hunting or fishing.'},
+{id:'bigthompson',n:'Big Thompson Ponds SWA',kind:'SWA',lat:40.3948,lon:-104.995,w:'ponds',book:'walk',url:SWA('big-thompson-ponds-swa'),note:'51-acre ponds east of Loveland. Open 1 hour before sunrise to 1 hour after sunset. Hand-launched, hand-propelled boats only. No dog training.'},
+{id:'banner',n:'Banner Lakes SWA',kind:'SWA',lat:40.0803,lon:-104.5589,w:'ponds',book:'walk',url:SWA('banner-lakes-swa'),hab:-15,habWhy:'Drought: most ponds dry',note:'Closed to reservations for 2026–27 because of drought and unsafe mud. Most ponds are dry; the wet ones are first-come, first-served with check-in and check-out. Foot access only, from the designated parking.'},
+{id:'webster',n:'Webster SWA',kind:'SWA',lat:40.3473,lon:-104.7435,w:'river',book:'walk',url:SWA('webster-swa'),note:'South Platte / Big Thompson. Walk-in under state waterfowl regulations. Park only in the numbered spots inside the lot.'},
+{id:'brower',n:'Brower SWA',kind:'SWA',lat:40.3777,lon:-104.6722,w:'river',book:'walk',url:SWA('brower-swa'),note:'65 acres on the South Platte near Webster. Walk-in under state waterfowl regulations.'},
+{id:'mitani',n:'Mitani-Tokuyasu SWA',kind:'SWA',lat:40.428,lon:-104.5977,w:'river',book:'res',url:SWA('mitani-tokuyasu-swa'),note:'Only 4 parking spaces, and hunting is limited to people parked in them. A reservation is needed to hold a space from 4 a.m. to noon; after noon it\'s first come, first served.'},
+{id:'nakagawa',n:'Nakagawa SWA',kind:'SWA',lat:40.392,lon:-104.4933,w:'ponds',book:'walk',url:SWA('nakagawa-swa'),note:'Near, but not on, the South Platte. Walk-in under state waterfowl regulations. No centerfire rifles or handguns.'},
+{id:'centennial',n:'Centennial Valley SWA',kind:'SWA',lat:40.352,lon:-104.4261,w:'river',book:'res',open:[0,3,6],url:SWA('centennial-valley-swa'),note:'During regular duck seasons, open only Sat., Sun., Wed. and state and federal holidays. Reservation required, limit 3 per hunter a year. Hunt only the area reserved and check out at the lot.'},
+{id:'wellington',n:'Wellington SWA',kind:'SWA',lat:40.7114,lon:-104.9761,w:'wetland',book:'walk',url:SWA('wellington-swa'),note:'1,793 acres north of Fort Collins. The Wellington Unit is closed from the waterfowl opener to the pheasant opener except Sat., Sun. and Wed. CPW has posted closures; check before you go.'},
+{id:'jackson',n:'Jackson Lake SWA',kind:'SWA',lat:40.4042,lon:-104.0704,w:'wetland',book:'some',url:SWA('jackson-lake-swa'),note:'During teal season and the first split, reservations are required on weekends and holidays (good until sunrise, 3 a year). Weekdays are first come, first served. Check in and out at the station, no earlier than 4 a.m. Up to 4 hunters per area.'},
+{id:'jeanktool',n:'Jean K Tool SWA',kind:'SWA',lat:40.2851,lon:-103.696,w:'river',book:'walk',url:SWA('jean-k-tool-swa'),note:'903 acres near Brush. Walk-in under state waterfowl regulations. No boat launching or takeout during waterfowl seasons.'},
+{id:'brushprairie',n:'Brush Prairie Ponds SWA',kind:'SWA',lat:40.2187,lon:-103.6233,w:'ponds',book:'res',url:SWA('brush-prairie-ponds-swa'),note:'Reservation required, good until sunrise, 3 a year. From Sept. 1 to Nov. 30 it\'s open only Sat., Sun. and Wed. Check in after 4 a.m.; up to 4 hunters and 2 vehicles per area.'},
+{id:'brush',n:'Brush SWA',kind:'SWA',lat:40.3051,lon:-103.6221,w:'river',book:'walk',url:SWA('brush-swa'),note:'588 acres on the South Platte near Brush. Walk-in under state waterfowl regulations. No boat launching or takeout during waterfowl seasons.'},
+{id:'elliott',n:'Elliott SWA',kind:'SWA',lat:40.3697,lon:-103.5075,w:'wetland',book:'some',url:SWA('elliott-state-wildlife-area'),note:'Union Tract: blinds or designated areas only, Sat., Sun. and Wed., reservation required (good until sunrise, 3 a year). Lonetree and Hamlin tracts: check in first come, first served after 4 a.m. Up to 4 hunters per area. No boat launching during waterfowl seasons.'},
+{id:'cottonwood',n:'Cottonwood SWA',kind:'SWA',lat:40.3474,lon:-103.5547,w:'river',book:'walk',url:SWA('cottonwood-swa'),note:'884 acres on the South Platte near Brush. Walk-in under state waterfowl regulations. No boat launching or takeout during waterfowl seasons.'},
+{id:'messex',n:'Messex SWA',kind:'SWA',lat:40.4217,lon:-103.4217,w:'river',book:'walk',url:SWA('messex-swa'),note:'680 acres on the South Platte, just past the 2-hour mark. Walk-in under state waterfowl regulations. No boat launching or takeout during waterfowl seasons.'}
+];
+const BOOK={res:['Reserve','Reservation required'],some:['Reserve some days','Reservation on some days or tracts'],walk:['Walk-in','Walk-in under state waterfowl regulations'],'':['Check CPW','Booking rules not listed']};
+const UP=[{n:'Great Falls, MT',lat:47.50,lon:-111.30},{n:'Bismarck, ND',lat:46.81,lon:-100.78},{n:'Pierre, SD',lat:44.37,lon:-100.35}];
+const DUCK=/mallard|gadwall|wigeon|teal|pintail|shoveler|redhead|canvasback|scaup|ring-necked duck|goldeneye|bufflehead|merganser|wood duck|ruddy duck|duck sp/i;
+const SETUP_MIN=30;
+// Front Range counties for the regional arrival signal: Adams, Boulder, Larimer, Morgan, Weld
+const COUNTIES=['US-CO-001','US-CO-013','US-CO-069','US-CO-087','US-CO-123'];
+
+const S={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const r=x=>Math.round(x);
+const $=id=>document.getElementById(id);
+const compass=d=>['N','NE','E','SE','S','SW','W','NW'][Math.round(d/45)%8];
+const km=(a,b)=>{const R=6371,t=Math.PI/180,dl=(b.lat-a.lat)*t,dn=(b.lon-a.lon)*t;const h=Math.sin(dl/2)**2+Math.cos(a.lat*t)*Math.cos(b.lat*t)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(h))};
+SPOTS.forEach(s=>{s.km=km(HOME,s);s.hrs=s.km*1.3/90});
+SPOTS.sort((a,b)=>a.km-b.km);
+
+let free=new Set(S.get('free',[]));
+let hidden=new Set(S.get('hidden',[]));
+let wx=null,up=null,birds={},trend=null,days=[],sel=null;
+const shown=()=>SPOTS.filter(s=>!hidden.has(s.id));
+const ducks=s=>(birds[s.id]&&birds[s.id].n)||0;
+// Higher score first; ties go to more recent eBird ducks, then the shorter drive
+const rank=k=>shown().filter(s=>!s.sc[k].closed).sort((a,b)=>b.sc[k].s-a.sc[k].s||ducks(b)-ducks(a)||a.hrs-b.hrs);
+
+// Clock helpers (minutes since midnight, Denver time)
+const toMin=hm=>{const[h,m]=hm.split(':').map(Number);return h*60+m};
+const clock=min=>{min=((min%1440)+1440)%1440;const h=Math.floor(min/60),m=min%60;return (h%12||12)+':'+String(m).padStart(2,'0')+(h<12?' a.m.':' p.m.')};
+const denverNow=()=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:TZ,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date()).map(x=>[x.type,x.value]));return {date:p.year+'-'+p.month+'-'+p.day,hour:+p.hour}};
+
+function morning(w,date){
+  const h=w.hourly,ix=[];
+  h.time.forEach((t,i)=>{if(t.startsWith(date)){const hr=+t.slice(11,13);if(hr>=6&&hr<=9)ix.push(i)}});
+  const av=a=>{const v=ix.map(i=>a[i]).filter(x=>x!=null);return v.length?v.reduce((s,x)=>s+x,0)/v.length:null};
+  let x=0,y=0;
+  ix.forEach(i=>{const a=(h.wind_direction_10m[i]||0)*Math.PI/180,sp=h.wind_speed_10m[i]||0;x+=Math.cos(a)*sp;y+=Math.sin(a)*sp});
+  return {ws:av(h.wind_speed_10m),dir:(Math.atan2(y,x)*180/Math.PI+360)%360,cc:av(h.cloud_cover),p:av(h.pressure_msl),t:av(h.temperature_2m)};
+}
+
+function score(spot,w,D,k){
+  const d=w.daily,date=d.time[D],m=morning(w,date),pm=morning(w,d.time[D-1]);
+  let s=45;const why=[];const add=(v,t)=>{s+=v;why.push([v,t])};
+  const hi=d.temperature_2m_max,drop=hi[D-1]-hi[D];
+  if(drop>=10)add(12,'Cold front: high drops '+r(drop)+'°');else if(drop>=5)add(6,'Cooling trend: high drops '+r(drop)+'°');
+  if(m.ws!=null){
+    if((m.dir>=300||m.dir<=60)&&m.ws>=6)add(8,compass(m.dir)+' wind: birds ride north winds south');
+    if(m.ws<5)add(-8,'Calm ('+r(m.ws)+' mph): bluebird morning');
+    else if(m.ws<=25)add(m.ws>=8?10:3,r(m.ws)+' mph morning wind keeps birds moving');
+    else if(m.ws>30)add(-6,'Strong wind, '+r(m.ws)+' mph');
+  }
+  if(m.p!=null&&pm.p!=null){const dp=m.p-pm.p;
+    if(dp>=3)add(5,'Pressure rising behind a front');else if(dp<=-4)add(4,'Pressure falling ahead of a storm: birds feed hard');}
+  if(m.cc!=null){if(m.cc>=70)add(6,'Overcast morning');else if(m.cc<=20)add(-4,'Clear sky');}
+  const sn=d.snowfall_sum[D]||0,pr=d.precipitation_sum[D]||0;
+  if(sn>4)add(-4,'Heavy snow ('+sn.toFixed(1)+'") makes travel hard');else if(sn>=0.1||pr>=0.05)add(6,'Light snow or rain');
+  if(spot.w==='river'){if(hi[D]<=32)add(8,'Hard cold: open river water concentrates birds')}
+  else if([D-2,D-1,D].every(j=>hi[j]<=32))add(-10,'3 days below freezing: '+spot.w+' may be locking up');
+  const pushed=UP.filter((u,k)=>[D-2,D-1].some(j=>(up[k].daily.snowfall_sum[j]||0)>=1||up[k].daily.temperature_2m_min[j]<=5));
+  if(pushed.length)add(8,'Cold or snow up north 1–2 days before ('+pushed.map(u=>u.n).join(', ')+'): new birds likely');
+  // Regional trend is today's news: full weight for 3 days, half after that
+  if(trend&&trend.v){const v=k<3?trend.v:Math.round(trend.v/2);if(v)add(v,trend.why)}
+  // Local sightings mostly reflect where birders go, so keep this small
+  const b=birds[spot.id];
+  if(b&&b.n){const v=Math.min(5,Math.round(1.7*Math.log10(1+b.n)));if(v)add(v,b.n+' ducks in the latest eBird reports within 15 km')}
+  if(spot.hab)add(spot.hab,spot.habWhy);
+  const dow=new Date(date+'T12:00:00Z').getUTCDay();
+  const closed=!!(spot.open&&!spot.open.includes(dow));
+  const sr=(d.sunrise[D]||'').slice(11,16);
+  const shoot=sr?toMin(sr)-30:null;
+  return {s:Math.max(0,Math.min(100,Math.round(s))),why,m,hi:hi[D],lo:d.temperature_2m_min[D],sr,
+    shoot,closed,leave:shoot==null?null:shoot-Math.round(spot.hrs*60)-SETUP_MIN};
+}
+const cls=s=>s>=70?'s3':s>=55?'s2':s>=40?'s1':'s0';
+const dayName=(ds,long)=>{const[y,mo,da]=ds.split('-').map(Number);return new Date(y,mo-1,da).toLocaleDateString('en-US',long?{weekday:'long',month:'short',day:'numeric'}:{weekday:'short',month:'numeric',day:'numeric'})};
+const bestWhy=sc=>(sc.why.filter(w=>w[0]>0).sort((a,b)=>b[0]-a[0])[0]||[0,'No strong signals'])[1];
+const tag=s=>'<span class="tag'+(s.book==='walk'?' walk':s.book==='some'?' some':'')+'" title="'+esc(BOOK[s.book][1])+'">'+esc(BOOK[s.book][0])+'</span>';
+
+function render(){
+  const list=shown();
+  const tops=days.map((ds,k)=>(rank(k)[0]||{}).id);
+  let h='<thead><tr><th class="spot">Spot</th>'+days.map(ds=>'<th><button class="day'+(free.has(ds)?' free':'')+'" data-day="'+ds+'" aria-pressed="'+free.has(ds)+'">'+esc(dayName(ds))+'<span>'+(free.has(ds)?'free':'tap if free')+'</span></button></th>').join('')+'</tr></thead><tbody>';
+  h+=list.map(s=>{const i=SPOTS.indexOf(s);return '<tr><td class="spot">'+esc(s.n)+'<small>~'+s.hrs.toFixed(1)+' h, '+s.w+tag(s)+'</small></td>'+days.map((ds,k)=>{const sc=s.sc[k],top=tops[k]===s.id;if(sc.closed)return '<td><button class="cell closed" data-i="'+i+'" data-k="'+k+'" aria-label="'+esc(s.n+', '+dayName(ds)+', closed')+'">Closed</button></td>';return '<td><button class="cell '+cls(sc.s)+(top?' top':'')+'" data-i="'+i+'" data-k="'+k+'" aria-label="'+esc(s.n+', '+dayName(ds)+', score '+sc.s+(top?', best that morning':''))+'">'+sc.s+'</button></td>'}).join('')+'</tr>'}).join('');
+  $('grid').innerHTML=h+'</tbody>';
+
+  const fd=days.map((ds,k)=>[ds,k]).filter(([ds])=>free.has(ds));
+  if(!list.length)$('picks').innerHTML='<p class="hint">Every spot is hidden. Turn some back on under "Spots to show".</p>';
+  else if(!fd.length)$('picks').innerHTML='<p class="hint">Tap the days you\'re free in the grid below.</p>';
+  else $('picks').innerHTML='<div class="picks">'+fd.map(([ds,k])=>{
+    const ranked=rank(k).slice(0,3);
+    if(!ranked.length)return '<article class="dayplan"><h3>'+esc(dayName(ds,true))+'</h3><p class="hint">Every shown spot is closed that day.</p></article>';
+    const sc0=ranked[0].sc[k];
+    return '<article class="dayplan"><h3>'+esc(dayName(ds,true))+'</h3><p class="times">Shooting light '+(sc0.shoot!=null?clock(sc0.shoot):'n/a')+', sunrise '+esc(sc0.sr?clock(toMin(sc0.sr)):'n/a')+'</p><ol>'+
+      ranked.map(s=>{const sc=s.sc[k],i=SPOTS.indexOf(s);return '<li><button class="opt" data-i="'+i+'" data-k="'+k+'"><span class="sc">'+sc.s+'</span><strong>'+esc(s.n)+tag(s)+'</strong><small>'+(sc.leave!=null?'Leave by '+clock(sc.leave)+'<br>':'')+esc(bestWhy(sc))+'</small></button></li>'}).join('')+'</ol></article>'}).join('')+'</div>';
+  drawMap();
+  if(sel&&!hidden.has(SPOTS[sel.i].id))detail(sel.i,sel.k);
+  else{sel=null;$('dbody').innerHTML='<p class="hint" style="color:var(--bandmute)">Tap any score to see why.</p>'}
+}
+
+function detail(i,k){
+  sel={i,k};const s=SPOTS[i],sc=s.sc[k],b=birds[s.id],m=sc.m;
+  const f=[['High',r(sc.hi)+'°'],['Low',r(sc.lo)+'°']];
+  if(m.ws!=null)f.push(['Morning wind',compass(m.dir)+' '+r(m.ws)+' mph'],['Clouds',r(m.cc)+'%']);
+  if(sc.shoot!=null)f.push(['Shooting light',clock(sc.shoot)]);
+  if(sc.leave!=null)f.push(['Leave home',clock(sc.leave)]);
+  f.push(['Drive','~'+s.hrs.toFixed(1)+' h'],['Booking',BOOK[s.book][1]]);
+  let h='<h2>'+esc(s.n)+', '+esc(dayName(days[k],true))+': '+(sc.closed?'closed':sc.s)+'</h2>';
+  if(sc.closed)h+='<p class="note">Closed to waterfowl hunting that day. The score below is what conditions would be.</p>';
+  h+='<ul class="facts">'+f.map(([a,v])=>'<li>'+esc(a)+' <b>'+esc(v)+'</b></li>').join('')+'</ul>';
+  h+='<ul class="why">'+sc.why.map(w=>'<li class="'+(w[0]>0?'plus':'minus')+'"><b>'+(w[0]>0?'+':'')+w[0]+'</b><span>'+esc(w[1])+'</span></li>').join('')+'</ul>';
+  if(b&&b.top.length)h+='<p class="note">Latest eBird duck reports nearby: '+b.top.map(t=>esc(t[0])+' ('+esc(t[1])+')').join(', ')+'</p>';
+  h+='<p class="note">'+esc(s.note)+'</p>';
+  h+='<div class="links"><a href="https://www.google.com/maps/dir/?api=1&destination='+s.lat+','+s.lon+'">Directions</a>'+(s.book==='res'||s.book==='some'?'<a href="'+SHOP+'">Reserve on CPW Shop</a>':'')+'<a class="alt" href="'+s.url+'">CPW info</a></div>';
+  $('dbody').innerHTML=h;
+}
+
+// Map: one pin per shown spot, colored by that day's score
+let map=null,pins=null,mapDay=null;
+function drawMap(){
+  if(!days.length)return;
+  if(!window.L){$('map').innerHTML='<p class="hint" style="padding:16px">The map couldn\'t load. Check your connection and reload.</p>';return}
+  if(mapDay==null||mapDay>=days.length){const f=days.findIndex(ds=>free.has(ds));mapDay=f<0?0:f}
+  $('mapdays').innerHTML=days.map((ds,k)=>'<button class="mapday'+(free.has(ds)?' free':'')+'" data-mapday="'+k+'" aria-pressed="'+(k===mapDay)+'">'+esc(dayName(ds))+'</button>').join('');
+  if(!map){
+    map=L.map('map',{scrollWheelZoom:false});
+    L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',{maxZoom:15,attribution:'Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, SRTM. Style © <a href="https://opentopomap.org">OpenTopoMap</a> (CC-BY-SA)'}).addTo(map);
+    L.marker([HOME.lat,HOME.lon],{icon:L.divIcon({className:'',html:'<span class="pin home">Home</span>',iconSize:[30,30],iconAnchor:[15,15]}),title:'Louisville (home)'}).addTo(map);
+    pins=L.layerGroup().addTo(map);
+    map.fitBounds(L.latLngBounds([[HOME.lat,HOME.lon],...SPOTS.map(s=>[s.lat,s.lon])]).pad(0.08));
+  }
+  pins.clearLayers();
+  const k=mapDay,top=(rank(k)[0]||{}).id;
+  shown().forEach(s=>{
+    const sc=s.sc[k],i=SPOTS.indexOf(s);
+    const html='<span class="pin '+(sc.closed?'closed':cls(sc.s))+(s.id===top?' top':'')+'">'+(sc.closed?'×':sc.s)+'</span>';
+    const m=L.marker([s.lat,s.lon],{icon:L.divIcon({className:'',html,iconSize:[30,30],iconAnchor:[15,15]}),title:s.n+(sc.closed?', closed':', score '+sc.s),zIndexOffset:sc.closed?0:sc.s*10});
+    m.bindPopup('<strong>'+esc(s.n)+'</strong>'+esc(s.kind)+', ~'+s.hrs.toFixed(1)+' h'+tag(s)+'<br>'+(sc.closed?'Closed '+esc(dayName(days[k])):'Score '+sc.s+' on '+esc(dayName(days[k]))+(sc.leave!=null?'. Leave by '+clock(sc.leave):''))+'<br><button class="popbtn" data-i="'+i+'" data-k="'+k+'">See why</button>');
+    pins.addLayer(m);
+  });
+}
+
+function spotList(){
+  $('spotlist').innerHTML=SPOTS.map(s=>'<label><input type="checkbox" data-hide="'+s.id+'"'+(hidden.has(s.id)?'':' checked')+'>'+esc(s.n)+'</label>').join('');
+}
+
+document.addEventListener('click',e=>{
+  const d=e.target.closest('[data-day]');
+  if(d){const ds=d.dataset.day;free.has(ds)?free.delete(ds):free.add(ds);S.set('free',[...free]);render();return}
+  const md=e.target.closest('[data-mapday]');
+  if(md){mapDay=+md.dataset.mapday;drawMap();return}
+  const c=e.target.closest('[data-i]');
+  if(c){detail(+c.dataset.i,+c.dataset.k);$('detail').scrollIntoView({behavior:'smooth',block:'start'})}
+});
+$('spotlist').addEventListener('change',e=>{
+  const id=e.target.dataset.hide;if(!id)return;
+  e.target.checked?hidden.delete(id):hidden.add(id);S.set('hidden',[...hidden]);if(days.length)render();
+});
+$('key').value=S.get('ebkey','');
+$('savekey').addEventListener('click',()=>{S.set('ebkey',$('key').value.trim());birds={};trend=null;SPOTS.forEach(s=>{try{localStorage.removeItem('eb2_'+s.id)}catch(e){}});load()});
+spotList();
+
+async function getBirds(s,key){
+  const c=S.get('eb2_'+s.id,null);
+  if(c&&Date.now()-c.t<6*3600e3)return c.v;
+  const res=await fetch('https://api.ebird.org/v2/data/obs/geo/recent?lat='+s.lat+'&lng='+s.lon+'&dist=15&back=14',{headers:{'X-eBirdApiToken':key}});
+  if(!res.ok)throw new Error('eBird '+res.status);
+  const a=(await res.json()).filter(o=>DUCK.test(o.comName||''));
+  const v={n:a.reduce((t,o)=>t+(o.howMany||1),0),top:a.sort((x,y)=>(y.howMany||0)-(x.howMany||0)).slice(0,4).map(o=>[o.comName,o.howMany||'present'])};
+  S.set('eb2_'+s.id,{t:Date.now(),v});return v;
+}
+
+// Duck total reported in one county on one day (latest count per species).
+// Days 3+ back rarely change, so they're cached for good; recent days for 6 hours.
+async function countyDay(c,date,key,ago){
+  const ck='ebh_'+c+'_'+date,hit=S.get(ck,null);
+  if(hit&&(ago>=3||Date.now()-hit.t<6*3600e3))return hit.v;
+  let res;
+  // eBird rate-limits bursts (429): back off and retry
+  for(let n=0;n<4;n++){
+    res=await fetch('https://api.ebird.org/v2/data/obs/'+c+'/historic/'+date.replace(/-/g,'/')+'?detail=simple&cat=species',{headers:{'X-eBirdApiToken':key}});
+    if(res.status!==429)break;
+    await new Promise(r=>setTimeout(r,1500*(n+1)));
+  }
+  if(!res.ok)throw new Error('eBird '+res.status);
+  const v=(await res.json()).filter(o=>DUCK.test(o.comName||'')).reduce((t,o)=>t+(o.howMany||1),0);
+  S.set(ck,{t:Date.now(),v});return v;
+}
+const shift=(ds,n)=>{const d=new Date(ds+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
+async function getTrend(key,today){
+  // Clear cached days older than the 14-day window
+  try{Object.keys(localStorage).filter(x=>x.startsWith('ebh_')&&x.slice(-10)<shift(today,-14)).forEach(x=>localStorage.removeItem(x))}catch(e){}
+  const jobs=[];
+  for(let ago=1;ago<=14;ago++)for(const c of COUNTIES)jobs.push({c,ago,date:shift(today,-ago)});
+  const out=[];let i=0;
+  // Two requests at a time to stay under eBird's rate limit
+  await Promise.all(Array.from({length:2},async()=>{while(i<jobs.length){const j=jobs[i++];out.push({ago:j.ago,v:await countyDay(j.c,j.date,key,j.ago)})}}));
+  const a=out.filter(o=>o.ago<=7).reduce((t,o)=>t+o.v,0),b=out.filter(o=>o.ago>7).reduce((t,o)=>t+o.v,0);
+  const pct=b?Math.round((a/b-1)*100):0;
+  let v=0,why='';
+  if(a+b>=200&&b){
+    if(pct>=40){v=6;why='Front Range duck reports up '+pct+'% on last week: new birds arriving'}
+    else if(pct>=15){v=3;why='Front Range duck reports up '+pct+'% on last week'}
+    else if(pct<=-30){v=-4;why='Front Range duck reports down '+(-pct)+'% on last week: birds moving on'}
+  }
+  return {a,b,pct,v,why};
+}
+
+async function load(){
+  const st=$('status');st.textContent='Loading forecast…';
+  try{
+    const pts=[...SPOTS,...UP];
+    const u='https://api.open-meteo.com/v1/forecast?latitude='+pts.map(p=>p.lat).join(',')+'&longitude='+pts.map(p=>p.lon).join(',')+
+      '&hourly=temperature_2m,pressure_msl,wind_speed_10m,wind_direction_10m,cloud_cover&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,snowfall_sum,sunrise'+
+      '&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch&timezone=America%2FDenver&past_days=3&forecast_days=8';
+    const res=await fetch(u);if(!res.ok)throw new Error('weather service returned '+res.status);
+    let j=await res.json();if(!Array.isArray(j))j=[j];
+    wx=j.slice(0,SPOTS.length);up=j.slice(SPOTS.length);
+    // Index 3 is today. Once the 6–10 a.m. window is over, start the week tomorrow.
+    const now=denverNow(),t=wx[0].daily.time;
+    const start=(t[3]===now.date&&now.hour>=10)?4:3;
+    days=t.slice(start,start+7);
+    // Forget free days that have already passed
+    const before=free.size;free=new Set([...free].filter(ds=>ds>=days[0]));if(free.size!==before)S.set('free',[...free]);
+    const key=S.get('ebkey','');let bmsg='Add an eBird key below to include bird sightings.';
+    if(key){
+      const out=await Promise.allSettled(SPOTS.map(s=>getBirds(s,key)));
+      let bad=0;out.forEach((o,i)=>{if(o.status==='fulfilled')birds[SPOTS[i].id]=o.value;else bad++});
+      bmsg=bad?'eBird data missing for '+bad+' spots. Check your key under "Bird data".':'Includes eBird sightings from the last 14 days.';
+      try{
+        trend=await getTrend(key,now.date);
+        bmsg+=' Front Range duck reports: '+trend.a.toLocaleString()+' this week, '+trend.b.toLocaleString()+' last week'+(trend.b?' ('+(trend.pct>=0?'+':'')+trend.pct+'%)':'')+'.';
+      }catch(e){trend=null;bmsg+=' Regional eBird trend unavailable ('+e.message+').'}
+    }
+    SPOTS.forEach((s,i)=>{s.sc=days.map((ds,k)=>score(s,wx[i],start+k,k))});
+    render();
+    st.textContent='Updated '+new Date().toLocaleString('en-US',{weekday:'short',hour:'numeric',minute:'2-digit'})+(start===4?'. This morning is over, so the week starts tomorrow. ':'. ')+bmsg;
+  }catch(err){st.textContent='Couldn\'t load the forecast ('+err.message+'). Check your connection and reload.'}
+}
+load();
+}
+</script>
+</body>
+</html>
